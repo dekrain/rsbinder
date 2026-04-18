@@ -165,7 +165,7 @@ pub use binder::*;
 #[cfg(feature = "async")]
 pub use binder_async::{BinderAsyncPool, BinderAsyncRuntime, BoxFuture};
 pub use error::{Result, StatusCode};
-pub use file_descriptor::ParcelFileDescriptor;
+pub use file_descriptor::{FileDescriptor, ParcelFileDescriptor};
 pub use native::*;
 pub use parcel::Parcel;
 pub use parcelable::*;

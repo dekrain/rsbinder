@@ -140,6 +140,90 @@ impl Deserialize for ParcelFileDescriptor {
 
 impl DeserializeArray for ParcelFileDescriptor {}
 
+/// Plain `FileDescriptor` AIDL type usable where platform interfaces
+/// require it. Unlike [`ParcelFileDescriptor`], it doesn't have additional
+/// values when (de)serializing a Parcel.
+///
+/// `FileDescriptor` is a Rust equivalent of the Java `java.io.FileDescriptor`,
+/// providing safe transmission of file descriptors through binder IPC while ensuring
+/// proper ownership and automatic cleanup.
+#[derive(Debug)]
+pub struct FileDescriptor(OwnedFd);
+
+impl FileDescriptor {
+    /// Create a new `FileDescriptor` from any type that can be converted to `OwnedFd`.
+    pub fn new<F: Into<OwnedFd>>(fd: F) -> Self {
+        Self(fd.into())
+    }
+}
+
+impl AsRef<OwnedFd> for FileDescriptor {
+    fn as_ref(&self) -> &OwnedFd {
+        &self.0
+    }
+}
+
+impl From<FileDescriptor> for OwnedFd {
+    fn from(fd: FileDescriptor) -> OwnedFd {
+        fd.0
+    }
+}
+
+impl AsRawFd for FileDescriptor {
+    fn as_raw_fd(&self) -> RawFd {
+        self.0.as_raw_fd()
+    }
+}
+
+impl IntoRawFd for FileDescriptor {
+    fn into_raw_fd(self) -> RawFd {
+        self.0.into_raw_fd()
+    }
+}
+
+impl PartialEq for FileDescriptor {
+    // Since FileDescriptors own the FD, if this function ever returns true (and it is used to
+    // compare two different objects), then it would imply that an FD is double-owned.
+    fn eq(&self, other: &Self) -> bool {
+        self.as_raw_fd() == other.as_raw_fd()
+    }
+}
+
+impl Eq for FileDescriptor {}
+
+impl Serialize for FileDescriptor {
+    fn serialize(&self, parcel: &mut Parcel) -> Result<()> {
+        let dup_fd = rustix::io::fcntl_dupfd_cloexec(&self.0, 0)?;
+
+        let obj = flat_binder_object::new_with_fd(dup_fd.as_raw_fd(), true);
+        parcel.write_object(&obj, true)?;
+
+        // The dup_fd has been sent, so the file descriptor is now owned by the Parcel.
+        // So, we need to forget the OwnedFd to avoid double-closing the file descriptor.
+        let _ = dup_fd.into_raw_fd();
+
+        Ok(())
+    }
+}
+
+impl SerializeArray for FileDescriptor {}
+
+impl SerializeOption for FileDescriptor {}
+
+impl DeserializeOption for FileDescriptor {}
+
+impl Deserialize for FileDescriptor {
+    fn deserialize(parcel: &mut Parcel) -> Result<Self> {
+        let obj = parcel.read_object(true)?;
+
+        let fd = rustix::io::fcntl_dupfd_cloexec(obj.borrowed_fd(), 0)?;
+
+        Ok(FileDescriptor::new(fd))
+    }
+}
+
+impl DeserializeArray for FileDescriptor {}
+
 #[cfg(test)]
 mod tests {
     use std::os::fd::FromRawFd;

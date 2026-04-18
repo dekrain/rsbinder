@@ -117,22 +117,7 @@ impl TypeGenerator {
             //     is_map = true;
             //     ("HashMap".to_owned(), ValueType::Map())
             // }
-            "FileDescriptor" => {
-                let filename = parser::current_source_name();
-                let source = parser::current_source_text();
-                let (start, end) = aidl_type.name_span.unwrap_or((0, 0));
-                let src_name = if filename.is_empty() {
-                    "<type_generator>".to_string()
-                } else {
-                    filename
-                };
-                return Err(AidlError::from(SemanticError::UnsupportedType {
-                    type_name: "FileDescriptor".to_string(),
-                    help: Some("Use ParcelFileDescriptor instead".to_string()),
-                    src: NamedSource::new(src_name, source),
-                    span: SourceSpan::new(start.into(), end.saturating_sub(start)),
-                }));
-            }
+            "FileDescriptor" => ValueType::LegacyFileDescriptor,
             "ParcelFileDescriptor" => ValueType::FileDescriptor,
             "ParcelableHolder" => ValueType::Holder,
             _ => ValueType::UserDefined(aidl_type.name.to_owned()),
@@ -172,6 +157,7 @@ impl TypeGenerator {
             ValueType::String(_)
             | ValueType::Array(_)
             | ValueType::FileDescriptor
+            | ValueType::LegacyFileDescriptor
             | ValueType::IBinder => true,
             ValueType::UserDefined(name) => {
                 match lookup_decl_from_name(name, crate::Namespace::AIDL) {
@@ -460,6 +446,7 @@ impl TypeGenerator {
             }
             ValueType::IBinder => format!("{}::SIBinder", crate_name()),
             ValueType::FileDescriptor => format!("{}::ParcelFileDescriptor", crate_name()),
+            ValueType::LegacyFileDescriptor => format!("{}::FileDescriptor", crate_name()),
             ValueType::Holder => format!("{}::ParcelableHolder", crate_name()),
             ValueType::UserDefined(name) => self.make_user_defined_type_name(name),
             _ => unreachable!(),

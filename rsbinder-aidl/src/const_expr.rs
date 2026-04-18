@@ -153,6 +153,7 @@ pub enum ValueType {
     },
     IBinder,
     FileDescriptor,
+    LegacyFileDescriptor,
     Holder,
     UserDefined(String),
     Reference {
@@ -212,6 +213,7 @@ impl ValueType {
             ValueType::Unary { .. } => 13,
             ValueType::IBinder => 14,
             ValueType::FileDescriptor => 15,
+            ValueType::LegacyFileDescriptor => 15,
             ValueType::Holder => 16,
             ValueType::UserDefined(_) => 17,
             ValueType::Reference { .. } => 18,
